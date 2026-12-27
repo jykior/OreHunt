@@ -1,0 +1,7 @@
+name: OreHunt
+version: '${version}'
+
+main: plugin.oreHunt.Main
+api-version: '1.21'
+commands:
+  oreHunt:
