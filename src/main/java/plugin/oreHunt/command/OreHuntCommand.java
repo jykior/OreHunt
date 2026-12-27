@@ -5,20 +5,44 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.jspecify.annotations.NonNull;
 
-public class oreHuntCommand implements CommandExecutor {
+public class OreHuntCommand implements CommandExecutor, Listener {
 
   private ItemStack[] savedContents;
+  private boolean playing = false;
+  private Player player;
+  private int score;
 
   @Override
   public boolean onCommand(@NonNull CommandSender sender, @NonNull Command command, @NonNull String label, @NonNull String[] args) {
     if (sender instanceof Player player) {
+      this.player = player;
+      playing = true;
+      score = 0;
       initPlayerStatus(player);
     }
     return false;
+  }
+
+  @EventHandler
+  public void onBlockBreak(BlockBreakEvent e) {
+    if (!playing) {
+      return;
+    }
+    Player player = e.getPlayer();
+    Material type = e.getBlock().getType();
+    if (this.player.getName().equals(player.getName())) {
+      if (type == Material.COPPER_ORE) {
+        score += 10;
+        player.sendMessage("現在のスコア: " + score + "点");
+      }
+    }
   }
 
   /**

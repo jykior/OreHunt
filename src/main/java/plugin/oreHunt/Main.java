@@ -1,15 +1,15 @@
 package plugin.oreHunt;
 
 import org.bukkit.Bukkit;
-import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
-import plugin.oreHunt.command.oreHuntCommand;
+import plugin.oreHunt.command.OreHuntCommand;
 
-public final class Main extends JavaPlugin implements Listener {
+public final class Main extends JavaPlugin {
 
   @Override
   public void onEnable() {
-    Bukkit.getPluginManager().registerEvents(this, this);
-    getCommand("oreHunt").setExecutor(new oreHuntCommand());
+    OreHuntCommand oreHuntCommand =new OreHuntCommand();
+    Bukkit.getPluginManager().registerEvents(oreHuntCommand, this);
+    getCommand("oreHunt").setExecutor(oreHuntCommand);
   }
 }
