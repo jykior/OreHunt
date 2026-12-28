@@ -1,7 +1,5 @@
 package plugin.oreHunt.command;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -23,8 +21,7 @@ public class OreHuntCommand implements CommandExecutor, Listener {
   private Main main;
   private ItemStack[] savedContents;
   private boolean playing = false;
-  private List<PlayerScore> playerScoreList = new ArrayList<>();
-  private int gameTime = 20;
+  private PlayerScore playerScore;
 
   public OreHuntCommand(Main main) {
     this.main = main;
@@ -33,29 +30,32 @@ public class OreHuntCommand implements CommandExecutor, Listener {
   @Override
   public boolean onCommand(@NonNull CommandSender sender, @NonNull Command command, @NonNull String label, @NonNull String[] args) {
     if (sender instanceof Player player) {
-      if (playerScoreList.isEmpty()) {
-        addNewPlayer(player);
-      } else {
-        for (PlayerScore playerScore : playerScoreList) {
-          if (!playerScore.getPlayerName().equals(player.getName())) {
-            addNewPlayer(player);
-          }
-        }
+      if (playing) {
+        player.sendMessage("すでにゲーム中です");
+        return true;
       }
-      gameTime = 20;
+      playerScore = new PlayerScore();
+      playerScore.setPlayerName(player.getName());
+      playerScore.setGameTime(20);
       playing = true;
       initPlayerStatus(player);
-      player.sendMessage("ゲーム開始！制限時間は"+gameTime+"秒！");
+      player.sendTitle("ゲーム開始！",
+          "制限時間は" + playerScore.getGameTime() + "秒！",
+          10, 70, 20);
 
       Bukkit.getScheduler().runTaskTimer(main, task -> {
-        if (gameTime <= 0) {
+        if (playerScore.getGameTime() <= 0) {
           task.cancel();
           playing = false;
-          player.sendMessage("ゲーム終了！");
+          player.sendTitle("ゲーム終了！",
+              playerScore.getPlayerName() + "合計" + playerScore.getScore() + "点！",
+              10, 70, 20);
+
+          playerScore.setScore(0);
           player.getInventory().setContents(savedContents);
           return;
         }
-        gameTime--;
+        playerScore.setGameTime(playerScore.getGameTime() - 1);
       }, 10, 20);
     }
     return false;
@@ -73,29 +73,31 @@ public class OreHuntCommand implements CommandExecutor, Listener {
     if (!playing) {
       return;
     }
-    if (Objects.isNull(player) || playerScoreList.isEmpty()) {
+    if (Objects.isNull(player) || player.getName().isEmpty()) {
       return;
     }
-    for (PlayerScore playerScore : playerScoreList) {
-      if (playerScore.getPlayerName().equals(player.getName())) {
-        if (type == Material.COPPER_ORE) {
-          playerScore.setScore(playerScore.getScore() + 10);
-          player.sendMessage("現在のスコア: " + playerScore.getScore() + "点");
-        }
-      }
+    if (playerScore.getPlayerName().equals(player.getName())) {
+      int point = oreScore(type);
+      playerScore.setScore(playerScore.getScore() + point);
+      player.sendMessage("現在のスコア: " + playerScore.getScore() + "点");
     }
   }
 
-
   /**
-   * 新規のプレイヤー情報をリストに追加します。
+   * プレイヤーが壊した鉱石の種類によってスコアを返します。
    *
-   * @param player コマンドを実行したプレイヤー
+   * @param type 壊した鉱石の種類
+   * @return 壊した鉱石のスコア
    */
-  private void addNewPlayer(Player player) {
-    PlayerScore newPlayer = new PlayerScore();
-    newPlayer.setPlayerName(player.getName());
-    playerScoreList.add(newPlayer);
+  private int oreScore(Material type) {
+    int point = switch (type) {
+      case COPPER_ORE -> 10;
+      case IRON_ORE -> 20;
+      case GOLD_ORE -> 30;
+      case DIAMOND_ORE -> 40;
+      default -> 0;
+    };
+    return point;
   }
 
   /**
