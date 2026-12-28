@@ -3,8 +3,6 @@ package plugin.oreHunt.command;
 import java.util.Objects;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -12,15 +10,22 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.jspecify.annotations.NonNull;
 import plugin.oreHunt.Main;
 import plugin.oreHunt.data.PlayerScore;
 
-public class OreHuntCommand implements CommandExecutor, Listener {
+/**
+ * 制限時間内に鉱石を採掘して、スコアを獲得するゲームを起動するコマンドです。
+ * スコアは鉱石の種類によって変わり、採掘した鉱石の合計によってスコアが変動します。
+ * 結果はプレイヤー名、点数などで保存されます。
+ */
+public class OreHuntCommand extends BaseCommand implements Listener {
 
-  private Main main;
+  private static final int GAME_TIME = 20;
+  private final Main main;
   private ItemStack[] savedContents;
-  private boolean playing = false;
   private PlayerScore playerScore;
 
   public OreHuntCommand(Main main) {
@@ -28,58 +33,56 @@ public class OreHuntCommand implements CommandExecutor, Listener {
   }
 
   @Override
-  public boolean onCommand(@NonNull CommandSender sender, @NonNull Command command, @NonNull String label, @NonNull String[] args) {
-    if (sender instanceof Player player) {
-      if (playing) {
-        player.sendMessage("すでにゲーム中です");
-        return true;
+  public boolean onExecutePlayerCommand(Player player) {
+    playerScore = new PlayerScore(player.getName());
+    playerScore.setGameTime(GAME_TIME);
+    setPlaying(true);
+    initPlayerStatus(player);
+
+    player.sendTitle("ゲーム開始！",
+        "制限時間は" + playerScore.getGameTime() + "秒！",
+        10, 70, 20);
+
+    Bukkit.getScheduler().runTaskTimer(main, task -> {
+      if (playerScore.getGameTime() <= 0) {
+        task.cancel();
+        setPlaying(false);
+
+        player.sendTitle("ゲーム終了！",
+            playerScore.getPlayerName() + " 合計 " + playerScore.getScore() + "点！",
+            10, 70, 20);
+
+        playerScore.setScore(0);
+        player.getInventory().setContents(savedContents);
+        return;
       }
-      playerScore = new PlayerScore();
-      playerScore.setPlayerName(player.getName());
-      playerScore.setGameTime(20);
-      playing = true;
-      initPlayerStatus(player);
-      player.sendTitle("ゲーム開始！",
-          "制限時間は" + playerScore.getGameTime() + "秒！",
-          10, 70, 20);
+      playerScore.setGameTime(playerScore.getGameTime() - 1);
+    }, 10, 20);
+    return true;
+  }
 
-      Bukkit.getScheduler().runTaskTimer(main, task -> {
-        if (playerScore.getGameTime() <= 0) {
-          task.cancel();
-          playing = false;
-          player.sendTitle("ゲーム終了！",
-              playerScore.getPlayerName() + "合計" + playerScore.getScore() + "点！",
-              10, 70, 20);
-
-          playerScore.setScore(0);
-          player.getInventory().setContents(savedContents);
-          return;
-        }
-        playerScore.setGameTime(playerScore.getGameTime() - 1);
-      }, 10, 20);
-    }
+  @Override
+  public boolean onExecuteNPCCommand(@NonNull CommandSender sender) {
     return false;
   }
 
   /**
-   * ゲーム中に銅鉱石ブロックが壊された時、点数をスコアに加算します。
+   * ゲーム中に鉱石が壊された時、鉱石の種類に応じた点数をスコアに加算します。
    *
    * @param e 鉱石採掘イベント
    */
   @EventHandler
   public void onBlockBreak(BlockBreakEvent e) {
     Player player = e.getPlayer();
-    Material type = e.getBlock().getType();
-    if (!playing) {
-      return;
-    }
-    if (Objects.isNull(player) || player.getName().isEmpty()) {
+    if (!isPlaying()) {
       return;
     }
     if (playerScore.getPlayerName().equals(player.getName())) {
-      int point = oreScore(type);
+      int point = getOreScore(e.getBlock().getType());
       playerScore.setScore(playerScore.getScore() + point);
-      player.sendMessage("現在のスコア: " + playerScore.getScore() + "点");
+      if (point > 0) {
+        player.sendMessage(point + "点追加！現在のスコアは: " + playerScore.getScore() + "点");
+      }
     }
   }
 
@@ -89,7 +92,7 @@ public class OreHuntCommand implements CommandExecutor, Listener {
    * @param type 壊した鉱石の種類
    * @return 壊した鉱石のスコア
    */
-  private int oreScore(Material type) {
+  private int getOreScore(Material type) {
     int point = switch (type) {
       case COPPER_ORE -> 10;
       case IRON_ORE -> 20;
@@ -101,7 +104,7 @@ public class OreHuntCommand implements CommandExecutor, Listener {
   }
 
   /**
-   * ゲームを始める前にプレイヤーの状態を設定する。 体力と空腹度を最大にして、所持品と装備を保存した後、所持品を削除し鉄の装備一式と鉄のピッケル&鉄の剣を渡す。
+   * ゲームを始める前にプレイヤーの状態を設定します。 体力と空腹度を最大にして、所持品と装備を保存した後、所持品を削除し鉄の装備一式と鉄のピッケルと鉄の剣を渡します。
    *
    * @param player コマンドを実行したプレイヤー
    */
