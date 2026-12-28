@@ -1,6 +1,5 @@
 package plugin.oreHunt.command;
 
-import java.util.Objects;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
@@ -17,9 +16,7 @@ import plugin.oreHunt.Main;
 import plugin.oreHunt.data.PlayerScore;
 
 /**
- * 制限時間内に鉱石を採掘して、スコアを獲得するゲームを起動するコマンドです。
- * スコアは鉱石の種類によって変わり、採掘した鉱石の合計によってスコアが変動します。
- * 結果はプレイヤー名、点数などで保存されます。
+ * 制限時間内に鉱石を採掘して、スコアを獲得するゲームを起動するコマンドです。 スコアは鉱石の種類によって変わり、採掘した鉱石の合計によってスコアが変動します。 結果はプレイヤー名、点数などで保存されます。
  */
 public class OreHuntCommand extends BaseCommand implements Listener {
 
@@ -54,6 +51,7 @@ public class OreHuntCommand extends BaseCommand implements Listener {
 
         playerScore.setScore(0);
         player.getInventory().setContents(savedContents);
+        removePotionEffects(player);
         return;
       }
       playerScore.setGameTime(playerScore.getGameTime() - 1);
@@ -87,23 +85,6 @@ public class OreHuntCommand extends BaseCommand implements Listener {
   }
 
   /**
-   * プレイヤーが壊した鉱石の種類によってスコアを返します。
-   *
-   * @param type 壊した鉱石の種類
-   * @return 壊した鉱石のスコア
-   */
-  private int getOreScore(Material type) {
-    int point = switch (type) {
-      case COPPER_ORE -> 10;
-      case IRON_ORE -> 20;
-      case GOLD_ORE -> 30;
-      case DIAMOND_ORE -> 40;
-      default -> 0;
-    };
-    return point;
-  }
-
-  /**
    * ゲームを始める前にプレイヤーの状態を設定します。 体力と空腹度を最大にして、所持品と装備を保存した後、所持品を削除し鉄の装備一式と鉄のピッケルと鉄の剣を渡します。
    *
    * @param player コマンドを実行したプレイヤー
@@ -111,6 +92,8 @@ public class OreHuntCommand extends BaseCommand implements Listener {
   private void initPlayerStatus(Player player) {
     player.setHealth(20);
     player.setFoodLevel(20);
+    removePotionEffects(player);
+    player.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, (GAME_TIME + 15) * 20, 0));
     PlayerInventory inventory = player.getInventory();
     savedContents = inventory.getContents();
     inventory.clear();
@@ -125,5 +108,32 @@ public class OreHuntCommand extends BaseCommand implements Listener {
     inventory.setItem(0, new ItemStack(Material.IRON_PICKAXE));
     inventory.setItem(1, new ItemStack(Material.IRON_SWORD));
     inventory.setItemInOffHand(new ItemStack(Material.SHIELD));
+  }
+
+  /**
+   * プレイヤーに設定されている特殊効果を除外します。
+   *
+   * @param player コマンドを実行したプレイヤー
+   */
+  private void removePotionEffects(Player player) {
+    player.getActivePotionEffects().stream()
+        .map(PotionEffect::getType)
+        .forEach(player::removePotionEffect);
+  }
+
+  /**
+   * プレイヤーが壊した鉱石の種類によってスコアを返します。
+   *
+   * @param type 壊した鉱石の種類
+   * @return 壊した鉱石のスコア
+   */
+  private int getOreScore(Material type) {
+    return switch (type) {
+      case COPPER_ORE -> 10;
+      case IRON_ORE -> 20;
+      case GOLD_ORE -> 30;
+      case DIAMOND_ORE -> 40;
+      default -> 0;
+    };
   }
 }
