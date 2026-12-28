@@ -1,5 +1,9 @@
 package plugin.oreHunt.command;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -11,38 +15,87 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.jspecify.annotations.NonNull;
+import plugin.oreHunt.Main;
+import plugin.oreHunt.data.PlayerScore;
 
 public class OreHuntCommand implements CommandExecutor, Listener {
 
+  private Main main;
   private ItemStack[] savedContents;
   private boolean playing = false;
-  private Player player;
-  private int score;
+  private List<PlayerScore> playerScoreList = new ArrayList<>();
+  private int gameTime = 20;
+
+  public OreHuntCommand(Main main) {
+    this.main = main;
+  }
 
   @Override
   public boolean onCommand(@NonNull CommandSender sender, @NonNull Command command, @NonNull String label, @NonNull String[] args) {
     if (sender instanceof Player player) {
-      this.player = player;
+      if (playerScoreList.isEmpty()) {
+        addNewPlayer(player);
+      } else {
+        for (PlayerScore playerScore : playerScoreList) {
+          if (!playerScore.getPlayerName().equals(player.getName())) {
+            addNewPlayer(player);
+          }
+        }
+      }
+      gameTime = 20;
       playing = true;
-      score = 0;
       initPlayerStatus(player);
+      player.sendMessage("ゲーム開始！制限時間は"+gameTime+"秒！");
+
+      Bukkit.getScheduler().runTaskTimer(main, task -> {
+        if (gameTime <= 0) {
+          task.cancel();
+          playing = false;
+          player.sendMessage("ゲーム終了！");
+          player.getInventory().setContents(savedContents);
+          return;
+        }
+        gameTime--;
+      }, 10, 20);
     }
     return false;
   }
 
+  /**
+   * ゲーム中に銅鉱石ブロックが壊された時、点数をスコアに加算します。
+   *
+   * @param e 鉱石採掘イベント
+   */
   @EventHandler
   public void onBlockBreak(BlockBreakEvent e) {
+    Player player = e.getPlayer();
+    Material type = e.getBlock().getType();
     if (!playing) {
       return;
     }
-    Player player = e.getPlayer();
-    Material type = e.getBlock().getType();
-    if (this.player.getName().equals(player.getName())) {
-      if (type == Material.COPPER_ORE) {
-        score += 10;
-        player.sendMessage("現在のスコア: " + score + "点");
+    if (Objects.isNull(player) || playerScoreList.isEmpty()) {
+      return;
+    }
+    for (PlayerScore playerScore : playerScoreList) {
+      if (playerScore.getPlayerName().equals(player.getName())) {
+        if (type == Material.COPPER_ORE) {
+          playerScore.setScore(playerScore.getScore() + 10);
+          player.sendMessage("現在のスコア: " + playerScore.getScore() + "点");
+        }
       }
     }
+  }
+
+
+  /**
+   * 新規のプレイヤー情報をリストに追加します。
+   *
+   * @param player コマンドを実行したプレイヤー
+   */
+  private void addNewPlayer(Player player) {
+    PlayerScore newPlayer = new PlayerScore();
+    newPlayer.setPlayerName(player.getName());
+    playerScoreList.add(newPlayer);
   }
 
   /**
