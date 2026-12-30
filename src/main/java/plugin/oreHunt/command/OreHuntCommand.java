@@ -1,6 +1,7 @@
 package plugin.oreHunt.command;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -31,6 +32,7 @@ public class OreHuntCommand extends BaseCommand implements Listener {
 
   @Override
   public boolean onExecutePlayerCommand(Player player) {
+    Location returnLocation = teleportPlayer(player);
     playerScore = new PlayerScore(player.getName());
     playerScore.setGameTime(GAME_TIME);
     setPlaying(true);
@@ -49,9 +51,9 @@ public class OreHuntCommand extends BaseCommand implements Listener {
             playerScore.getPlayerName() + " 合計 " + playerScore.getScore() + "点！",
             10, 70, 20);
 
-        playerScore.setScore(0);
         player.getInventory().setContents(savedContents);
         removePotionEffects(player);
+        player.teleport(returnLocation);
         return;
       }
       playerScore.setGameTime(playerScore.getGameTime() - 1);
@@ -82,6 +84,18 @@ public class OreHuntCommand extends BaseCommand implements Listener {
         player.sendMessage(point + "点追加！現在のスコアは: " + playerScore.getScore() + "点");
       }
     }
+  }
+
+  /**
+   * コマンド実行時の場所を保存し、プレイヤーを開始地点にテレポートします。
+   *
+   * @param player コマンドを実行したプレイヤー
+   * @return テレポート前の場所
+   */
+  private @NonNull Location teleportPlayer(Player player) {
+    Location returnLocation = player.getLocation();
+    player.teleport(new Location(Bukkit.getWorld("world"), 477, 66, -159));
+    return returnLocation;
   }
 
   /**
@@ -129,6 +143,7 @@ public class OreHuntCommand extends BaseCommand implements Listener {
    */
   private int getOreScore(Material type) {
     return switch (type) {
+      case COAL_ORE -> 5;
       case COPPER_ORE -> 10;
       case IRON_ORE -> 20;
       case GOLD_ORE -> 30;
