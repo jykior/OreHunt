@@ -1,9 +1,11 @@
 package plugin.oreHunt.command;
 
+import java.util.SplittableRandom;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -82,7 +84,19 @@ public class OreHuntCommand extends BaseCommand implements Listener {
       playerScore.setScore(playerScore.getScore() + point);
       if (point > 0) {
         player.sendMessage(point + "点追加！現在のスコアは: " + playerScore.getScore() + "点");
+        randomSpawnEnemy(e);
       }
+    }
+  }
+
+  /**
+   * ブロックを壊したときにランダムで敵を出現させます。
+   * @param e 鉱石採掘イベント
+   */
+  private void randomSpawnEnemy(BlockBreakEvent e) {
+    if (new SplittableRandom().nextInt(10) == 0) {
+      e.getBlock().getWorld()
+          .spawnEntity(e.getBlock().getLocation(), EntityType.ZOMBIE);
     }
   }
 
